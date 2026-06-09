@@ -1,0 +1,200 @@
+/* ==========================================================================
+   1. REGLAS GENERALES Y RESPONSIVIDAD TÁCTIL
+   ========================================================================== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    background-color: #f6f3f0;
+    color: #3d312a;
+    padding-bottom: 90px; /* Margen inferior para que el carrito flotante no tape las tarjetas */
+}
+
+.main-header {
+    background-color: #8c4f2b;
+    color: #ffffff;
+    padding: 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+
+.header-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.main-header h1 { font-size: 1.5rem; font-weight: 600; }
+.main-header p { font-size: 0.85rem; opacity: 0.9; }
+
+.btn-toggle-admin {
+    background: rgba(255, 255, 255, 0.15);
+    color: white;
+    border: 1px solid rgba(255,255,255,0.3);
+    padding: 8px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.85rem;
+}
+
+.dashboard-container {
+    max-width: 1200px;
+    margin: 20px auto;
+    padding: 0 15px;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+}
+
+.admin-panel.hidden, .carrito-container.hidden { display: none !important; }
+
+@media (min-width: 900px) {
+    .dashboard-container { grid-template-columns: 360px 1fr; }
+    .admin-panel.hidden { display: block !important; }
+    .btn-close-mobile { display: none; }
+}
+
+.admin-panel, .catalog-panel {
+    background-color: #ffffff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.02);
+    border: 1px solid #ebdcd0;
+}
+
+.panel-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.btn-close-mobile { background: #fcebe9; color: #c0392b; border: none; width: 32px; height: 32px; border-radius: 50%; font-weight: bold; }
+
+/* Formulario */
+.form-group { margin-bottom: 14px; }
+label { display: block; font-weight: 600; font-size: 0.85rem; margin-bottom: 4px; color: #5c321a; }
+input, select { width: 100%; padding: 10px; border: 1px solid #dcd1c4; border-radius: 8px; font-size: 0.95rem; }
+input:focus, select:focus { outline: none; border-color: #8c4f2b; }
+
+.btn-guardar { width: 100%; background-color: #8c4f2b; color: white; border: none; padding: 12px; font-size: 1rem; font-weight: bold; border-radius: 8px; cursor: pointer; }
+
+/* Buscador y Filtros */
+.toolbar-artesanias { display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; background-color: #faf8f6; padding: 12px; border-radius: 8px; border: 1px solid #ebdcd0; }
+#buscador-texto { padding: 10px; border: 1px solid #dcd1c4; border-radius: 6px; }
+.botones-filtro { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn-filtro { background: white; border: 1px solid #dcd1c4; color: #72665e; padding: 6px 14px; font-size: 0.85rem; font-weight: 600; border-radius: 20px; cursor: pointer; }
+.btn-filtro.active { background: #8c4f2b; border-color: #8c4f2b; color: white; }
+
+/* Grid de Tarjetas */
+.grid-productos { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 12px; }
+@media (min-width: 600px) { .grid-productos { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 20px; } }
+
+.producto-card { background: #ffffff; border: 1px solid #ebdcd0; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+.card-imagen-placeholder { height: 120px; background-color: #f1eae2; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.producto-card img { width: 100%; height: 120px; object-fit: cover; }
+@media (min-width: 600px) { .card-imagen-placeholder, .producto-card img { height: 160px; } }
+
+.card-contenido { padding: 10px; display: flex; flex-direction: column; flex-grow: 1; }
+.card-tipo { font-size: 0.7rem; font-weight: 700; color: #b8622b; text-transform: uppercase; }
+.card-nombre { font-size: 0.95rem; font-weight: 600; margin: 4px 0; line-height: 1.2; }
+.card-precio { font-size: 1.1rem; font-weight: 700; color: #27ae60; margin-bottom: 8px; }
+.card-detalles { font-size: 0.75rem; color: #72665e; margin-bottom: 10px; }
+
+.status-badge { position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 12px; font-size: 0.65rem; font-weight: bold; color: white; z-index: 2; }
+.status-disponible { background-color: #27ae60; }
+.status-agotado { background-color: #7f8c8d; }
+.producto-card.opaco { opacity: 0.6; }
+
+.card-acciones { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.row-vendedor { display: flex; gap: 4px; border-top: 1px dashed #ebdcd0; padding-top: 8px; margin-top: 4px; }
+
+.btn-accion { width: 100%; padding: 8px; border: none; border-radius: 6px; font-weight: bold; font-size: 0.8rem; cursor: pointer; text-align: center; text-decoration: none; }
+.btn-agregar-carrito { background-color: #8c4f2b; color: white; }
+.btn-agregar-carrito:hover { background-color: #703e21; }
+.btn-cambiar-estado { background-color: #e4f0fa; color: #2980b9; padding: 5px; font-size: 0.75rem; }
+.btn-eliminar { background-color: #fcebe9; color: #c0392b; padding: 5px; font-size: 0.75rem; }
+.loading-text { text-align: center; color: #8e847e; font-style: italic; grid-column: 1/-1; padding: 30px 0; }
+
+/* ==========================================================================
+   3. ESTILOS INTERACTIVOS DEL CARRITO FLOTANTE
+   ========================================================================== */
+.carrito-container {
+    position: fixed;
+    bottom: 0;
+    right: 0;
+    width: 100%;
+    max-width: 420px;
+    background: #ffffff;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.15);
+    border-radius: 12px 12px 0 0;
+    border: 1px solid #ebdcd0;
+    z-index: 999;
+    transition: transform 0.3s ease;
+}
+
+/* Estado colapsado/minimizado usando una clase CSS */
+.carrito-container.colapsado .carrito-cuerpo { display: none; }
+
+.carrito-header {
+    background-color: #27ae60;
+    color: white;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    cursor: pointer;
+    border-radius: 11px 11px 0 0;
+}
+
+.carrito-cuerpo {
+    padding: 15px;
+    max-height: 300px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.carrito-item-linea {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px dashed #f6f3f0;
+    font-size: 0.9rem;
+}
+
+.btn-remover-item {
+    background: none;
+    border: none;
+    color: #c0392b;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 0 5px;
+}
+
+.carrito-resumen-total {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.05rem;
+    font-weight: bold;
+    padding-top: 10px;
+    border-top: 2px solid #ebdcd0;
+    color: #3d312a;
+}
+
+.btn-finalizar-pedido {
+    background-color: #25d366;
+    color: white;
+    border: none;
+    padding: 12px;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background 0.2s;
+    width: 100%;
+}
+.btn-finalizar-pedido:hover { background-color: #1ebd57; }
