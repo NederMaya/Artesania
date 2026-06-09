@@ -1,15 +1,31 @@
 // ==========================================================================
-// CONFIGURACIÓN DE BASE DE DATOS E INVENTARIO
+// 1. IMPORTAR E INICIALIZAR GOOGLE FIREBASE (En la nube)
 // ==========================================================================
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+import { getDatabase, ref, set, push, onValue, remove, update } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
+
+// Tus credenciales reales de Firebase integradas
+const firebaseConfig = {
+    apiKey: "AIzaSyDamB-fM2gvS1PDpHaIoXTG8TX7y8_hrKI",
+    authDomain: "tienda---artesana.firebaseapp.com",
+    databaseURL: "https://tienda---artesana-default-rtdb.firebaseio.com",
+    projectId: "tienda---artesana",
+    storageBucket: "tienda---artesana.firebasestorage.app",
+    messagingSenderId: "1020125427982",
+    appId: "1:1020125427982:web:0f9bdcfd3ca5d87b28ff5f",
+    measurementId: "G-6ZXQSBZ24G"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+// Configuración de contacto de WhatsApp y Contraseña del Administrador
 const TELEFONO_WHATSAPP = "51910969294"; 
-const CONTRASEÑA_ACCESO = "1234"; // Clave del vendedor para desplegar panel
+const CONTRASEÑA_ACCESO = "1234"; 
 
-const datosGuardados = localStorage.getItem('inventario_artesanias');
-let inventario = datosGuardados ? JSON.parse(datosGuardados) : [];
-
-// Memoria dinámica del Carrito de Compras de los Clientes
+// Memoria dinámica del sistema
+let inventario = [];
 let carrito = [];
-
 let modoVendedorActivo = false; 
 let categoriaSeleccionada = "Todos";
 let textoBuscado = "";
@@ -18,19 +34,33 @@ const formulario = document.getElementById('formulario-producto');
 const contenedorCatalogo = document.getElementById('contenedor-catalogo');
 const panelVendedor = document.getElementById('panel-vendedor');
 const btnModoVendedor = document.getElementById('btn-modo-vendedor');
-
-// Elementos del carrito en la interfaz
 const carritoFlotante = document.getElementById('carrito-flotante');
 const carritoContador = document.getElementById('carrito-contador');
 const carritoItemsLista = document.getElementById('carrito-items-lista');
 const carritoTotalPrecio = document.getElementById('carrito-total-precio');
 
-function guardarEnMemoria() {
-    localStorage.setItem('inventario_artesanias', JSON.stringify(inventario));
-}
+// ==========================================================================
+// 2. ESCUCHAR CAMBIOS EN LA NUBE (Sincronización automática)
+// ==========================================================================
+const productosRef = ref(db, 'productos');
+
+onValue(productosRef, (snapshot) => {
+    const datos = snapshot.val();
+    inventario = [];
+    
+    if (datos) {
+        Object.keys(datos).forEach(idFirebase => {
+            inventario.push({
+                idNode: idFirebase, 
+                ...datos[idFirebase]
+            });
+        });
+    }
+    mostrarProductos(); 
+});
 
 // ==========================================================================
-// CONTROL DEL MODO VENDEDOR CON CONTRASEÑA DE SEGURIDAD
+// 3. SEGURIDAD DEL MODO VENDEDOR
 // ==========================================================================
 function actualizarVistaModo() {
     if (modoVendedorActivo) {
@@ -47,7 +77,6 @@ function actualizarVistaModo() {
 
 btnModoVendedor.addEventListener('click', () => {
     if (!modoVendedorActivo) {
-        // Solicita contraseña cuando el panel está cerrado
         const claveIngresada = prompt("Por favor, introduce la contraseña de administrador:");
         if (claveIngresada === CONTRASEÑA_ACCESO) {
             modoVendedorActivo = true;
@@ -67,7 +96,7 @@ document.getElementById('btn-cerrar-vendedor').addEventListener('click', () => {
 });
 
 // ==========================================================================
-// RENDERIZADO DEL CATÁLOGO DE PRODUCTOS
+// 4. RENDERIZADO DEL CATÁLOGO DE PRODUCTOS
 // ==========================================================================
 function mostrarProductos() {
     contenedorCatalogo.innerHTML = "";
@@ -84,7 +113,7 @@ function mostrarProductos() {
     }
 
     if (productosFiltrados.length === 0) {
-        contenedorCatalogo.innerHTML = `<p class="loading-text">❌ No hay coincidencias.</p>`;
+        contenedorCatalogo.innerHTML = `<p class="loading-text">❌ No hay coincidencias en la búsqueda.</p>`;
         return;
     }
 
@@ -100,8 +129,8 @@ function mostrarProductos() {
         if (modoVendedorActivo) {
             controlesEdicionVendedor = `
                 <div class="row-vendedor">
-                    <button class="btn-accion btn-cambiar-estado" onclick="alternarEstado(${producto.id})">🔄 Stock</button>
-                    <button class="btn-accion btn-eliminar" onclick="borrarProducto(${producto.id})">🗑️ Borrar</button>
+                    <button class="btn-accion btn-cambiar-estado" onclick="alternarEstado('${producto.idNode}', '${producto.estado}')">🔄 Stock</button>
+                    <button class="btn-accion btn-eliminar" onclick="borrarProducto('${producto.idNode}')">🗑️ Borrar</button>
                 </div>
             `;
         }
@@ -119,7 +148,7 @@ function mostrarProductos() {
                 
                 <div class="card-acciones">
                     ${producto.estado === 'disponible' 
-                        ? `<button class="btn-accion btn-agregar-carrito" onclick="agregarAlCarrito(${producto.id})">🛒 Añadir al Carrito</button>`
+                        ? `<button class="btn-accion btn-agregar-carrito" onclick="agregarAlCarrito('${producto.idNode}')">🛒 Añadir al Carrito</button>`
                         : `<button class="btn-accion" style="background:#bdc3c7;color:#7f8c8d;cursor:not-allowed;" disabled>Agotado</button>`
                     }
                     ${controlesEdicionVendedor}
@@ -131,37 +160,89 @@ function mostrarProductos() {
 }
 
 // ==========================================================================
-// LOGICA DE FUNCIONAMIENTO DEL CARRITO DE COMPRAS
+// 5. ENVIAR NUEVO PRODUCTO A LA NUBE (FIREBASE)
 // ==========================================================================
-function agregarAlCarrito(id) {
-    const productoEncontrado = inventario.find(p => p.id === id);
+formulario.addEventListener('submit', function(evento) {
+    evento.preventDefault();
+
+    const tipo = document.getElementById('tipo').value;
+    const nombre = document.getElementById('nombre').value;
+    const precio = parseFloat(document.getElementById('precio').value);
+    const detalles = document.getElementById('detalles').value;
+    const estado = document.getElementById('estado').value;
+    const archivoFoto = document.getElementById('foto').files[0];
+
+    const subirAFirebase = (fotoBase64) => {
+        const nuevoProductoRef = push(productosRef); 
+        
+        set(nuevoProductoRef, {
+            tipo,
+            nombre,
+            precio,
+            detalles,
+            estado,
+            foto: fotoBase64
+        }).then(() => {
+            formulario.reset();
+            if(window.innerWidth < 900) {
+                modoVendedorActivo = false;
+                actualizarVistaModo();
+            }
+        }).catch(err => alert("Error al subir a la nube: " + err));
+    };
+
+    if (archivoFoto) {
+        const lector = new FileReader();
+        lector.onloadend = () => subirAFirebase(lector.result);
+        lector.readAsDataURL(archivoFoto);
+    } else {
+        subirAFirebase(null);
+    }
+});
+
+// ==========================================================================
+// 6. CONTROLADORES GLOBALES DE MODIFICACIÓN EN LA NUBE
+// ==========================================================================
+window.alternarEstado = function(idNode, estadoActual) {
+    const nuevoEstado = estadoActual === 'disponible' ? 'agotado' : 'disponible';
+    const productoEspecificoRef = ref(db, `productos/${idNode}`);
+    update(productoEspecificoRef, { estado: nuevoEstado });
+};
+
+window.borrarProducto = function(idNode) {
+    if (confirm("¿Eliminar artesanía permanentemente de la nube?")) {
+        const productoEspecificoRef = ref(db, `productos/${idNode}`);
+        remove(productoEspecificoRef);
+    }
+};
+
+// ==========================================================================
+// 7. FUNCIONES DEL CARRITO DE COMPRAS DEL CLIENTE
+// ==========================================================================
+window.agregarAlCarrito = function(idNode) {
+    const productoEncontrado = inventario.find(p => p.idNode === idNode);
     if (!productoEncontrado) return;
 
-    // Verificar si ya está dentro del carrito para sumar la cantidad
-    const itemExistente = carrito.find(item => item.id === id);
+    const itemExistente = carrito.find(item => item.idNode === idNode);
     if (itemExistente) {
         itemExistente.cantidad += 1;
     } else {
         carrito.push({
-            id: productoEncontrado.id,
+            idNode: productoEncontrado.idNode,
             nombre: productoEncontrado.nombre,
             precio: productoEncontrado.precio,
             cantidad: 1
         });
     }
-
-    // Asegurar que el carrito sea visible al añadir un item
     carritoFlotante.classList.remove('hidden');
     actualizarInterfazCarrito();
-}
+};
 
-function removerDelCarrito(id) {
-    carrito = carrito.filter(item => item.id !== id);
-    if (carrito.length === 0) {
-        carritoFlotante.classList.add('hidden'); // Ocultar si se vacía por completo
-    }
+window.removerDelCarrito = function(idNode) {
+    carrito = carrito.filter(item => item.idNode !== idNode);
+    if (carrito.length === 0) carritoFlotante.classList.add('hidden');
     actualizarInterfazCarrito();
-}
+};
 
 function actualizarInterfazCarrito() {
     carritoItemsLista.innerHTML = "";
@@ -179,7 +260,7 @@ function actualizarInterfazCarrito() {
                 <span>(${item.cantidad}x) ${item.nombre}</span><br>
                 <small style="color:#27ae60;">S/. ${(item.precio * item.cantidad).toFixed(2)}</small>
             </div>
-            <button class="btn-remover-item" onclick="removerDelCarrito(${item.id})">✕</button>
+            <button class="btn-remover-item" onclick="removerDelCarrito('${item.idNode}')">✕</button>
         `;
         carritoItemsLista.appendChild(linea);
     });
@@ -188,18 +269,13 @@ function actualizarInterfazCarrito() {
     carritoTotalPrecio.textContent = `S/. ${montoCalculadoTotal.toFixed(2)}`;
 }
 
-// Minimizar y desplegar la canasta al hacer clic en su barra verde
 document.getElementById('btn-minimizar-carrito').addEventListener('click', () => {
     carritoFlotante.classList.toggle('colapsado');
-    const flecha = carritoFlotante.classList.contains('colapsado') ? "▲" : "▼";
-    document.querySelector('.carrito-indicador-flecha').textContent = flecha;
 });
 
-// DESPACHO COMPLETO A WHATSAPP MULTI-PRODUCTO
 document.getElementById('btn-enviar-pedido-whatsapp').addEventListener('click', () => {
     if (carrito.length === 0) return;
-
-    let mensajeTexto = `Olá! Deseo realizar la compra de los siguientes productos de su catálogo:\n\n`;
+    let mensajeTexto = `¡Hola! Deseo realizar la compra de los siguientes productos de su catálogo:\n\n`;
     let sumaTotal = 0;
 
     carrito.forEach((item, index) => {
@@ -208,16 +284,13 @@ document.getElementById('btn-enviar-pedido-whatsapp').addEventListener('click', 
         mensajeTexto += `${index + 1}. *${item.nombre}* \n   Cantidad: ${item.cantidad} unidades\n   Subtotal: S/. ${subtotal.toFixed(2)}\n\n`;
     });
 
-    mensajeTexto += `*Monto Total a Pagar: S/. ${sumaTotal.toFixed(2)}*\n`;
-    mensajeTexto += `¿Me podrían brindar los datos para realizar la transferencia y coordinar la entrega?`;
+    mensajeTexto += `*Monto Total a Pagar: S/. ${sumaTotal.toFixed(2)}*\n\n`;
+    mensajeTexto += `¿Me podrían brindar los datos para realizar el depósito y coordinar el envío?`;
 
-    const enlaceFinal = `https://wa.me/${TELEFONO_WHATSAPP}?text=${encodeURIComponent(mensajeTexto)}`;
-    window.open(enlaceFinal, '_blank');
+    window.open(`https://wa.me/${TELEFONO_WHATSAPP}?text=${encodeURIComponent(mensajeTexto)}`, '_blank');
 });
 
-// ==========================================================================
-// CAPTURA DE FILTROS EN TIEMPO REAL
-// ==========================================================================
+// FILTROS DE BÚSQUEDA Y CATEGORÍAS
 document.getElementById('buscador-texto').addEventListener('input', (e) => {
     textoBuscado = e.target.value;
     mostrarProductos();
@@ -232,54 +305,5 @@ botones.forEach(boton => {
         mostrarProductos();
     });
 });
-
-// ==========================================================================
-// MANEJO DEL INVENTARIO DEL NEGOCIO
-// ==========================================================================
-formulario.addEventListener('submit', function(evento) {
-    evento.preventDefault();
-
-    const tipo = document.getElementById('tipo').value;
-    const nombre = document.getElementById('nombre').value;
-    const precio = parseFloat(document.getElementById('precio').value);
-    const detalles = document.getElementById('detalles').value;
-    const estado = document.getElementById('estado').value;
-    const archivoFoto = document.getElementById('foto').files[0];
-
-    const procederAGuardar = (fotoBase64) => {
-        const nuevoProducto = { id: Date.now(), tipo, nombre, precio, detalles, estado, foto: fotoBase64 };
-        inventario.unshift(nuevoProducto);
-        guardarEnMemoria();
-        mostrarProductos();
-        formulario.reset();
-        
-        if(window.innerWidth < 900) {
-            modoVendedorActivo = false;
-            actualizarVistaModo();
-        }
-    };
-
-    if (archivoFoto) {
-        const lector = new FileReader();
-        lector.onloadend = () => procederAGuardar(lector.result);
-        lector.readAsDataURL(archivoFoto);
-    } else {
-        procederAGuardar(null);
-    }
-});
-
-function alternarEstado(id) {
-    inventario = inventario.map(p => p.id === id ? {...p, estado: p.estado === 'disponible' ? 'agotado' : 'disponible'} : p);
-    guardarEnMemoria();
-    mostrarProductos();
-}
-
-function borrarProducto(id) {
-    if (confirm("¿Eliminar artesanía permanentemente?")) {
-        inventario = inventario.filter(p => p.id !== id);
-        guardarEnMemoria();
-        mostrarProductos();
-    }
-}
 
 actualizarVistaModo();
